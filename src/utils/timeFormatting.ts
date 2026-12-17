@@ -1,3 +1,5 @@
+import { StandbyAlarm, WeatherPreset } from '../types/standby';
+
 export interface FormattedClockParts {
   hours: string;
   minutes: string;
@@ -104,4 +106,45 @@ export function getGreetingForHour(hour24: number): string {
   if (hour24 >= 12 && hour24 < 17) return 'Good Afternoon';
   if (hour24 >= 17 && hour24 < 22) return 'Good Evening';
   return 'Late Night';
+}
+
+export function formatAlarmTime(hour24: number, minute: number, use24Hour: boolean): string {
+  const safeH = ((Math.floor(hour24) % 24) + 24) % 24;
+  const safeM = ((Math.floor(minute) % 60) + 60) % 60;
+  if (use24Hour) {
+    return `${String(safeH).padStart(2, '0')}:${String(safeM).padStart(2, '0')}`;
+  }
+  const period = safeH >= 12 ? 'PM' : 'AM';
+  const h12 = safeH % 12 === 0 ? 12 : safeH % 12;
+  return `${String(h12).padStart(2, '0')}:${String(safeM).padStart(2, '0')} ${period}`;
+}
+
+export function getSecondsUntilAlarm(alarm: StandbyAlarm, now: Date): number {
+  const target = new Date(now);
+  target.setHours(alarm.hour24, alarm.minute, 0, 0);
+  if (target.getTime() <= now.getTime()) {
+    target.setDate(target.getDate() + 1);
+  }
+  return Math.max(0, Math.round((target.getTime() - now.getTime()) / 1000));
+}
+
+export function mapWmoCodeToCondition(code: number, isDay = true): WeatherPreset['condition'] {
+  if (code === 0) return isDay ? 'Clear Sky' : 'Clear Night';
+  if (code >= 1 && code <= 2) return 'Partly Cloudy';
+  if (code === 3) return 'Overcast';
+  if (code === 45 || code === 48) return 'Misty Dawn';
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95) {
+    return 'Light Rain';
+  }
+  return 'Crisp Breeze';
+}
+
+export function detectHorizontalSwipe(
+  deltaX: number,
+  deltaY: number,
+  thresholdPx = 65
+): 'left' | 'right' | null {
+  if (Math.abs(deltaX) < thresholdPx) return null;
+  if (Math.abs(deltaX) < Math.abs(deltaY) * 1.4) return null;
+  return deltaX < 0 ? 'left' : 'right';
 }

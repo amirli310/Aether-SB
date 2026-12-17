@@ -1,19 +1,24 @@
 import { useRef, useState } from 'react';
-import { Check, RotateCcw, Upload, X } from 'lucide-react';
+import { BookmarkPlus, Check, Film, RotateCcw, Trash2, Upload, X } from 'lucide-react';
 import { MediaControllerState } from '../hooks/useMediaController';
 import {
   AccentTheme,
   AccentThemeId,
+  AmbientLayerId,
+  AmbientMixerLevels,
   ClockFontStyle,
+  StandbyProfile,
   StandbySettings,
   WidgetSlotId,
 } from '../types/standby';
 import {
   ACCENT_THEMES,
+  BUILTIN_PROFILES,
   DEFAULT_SETTINGS,
   LIVE_WALLPAPERS,
   STANDBY_STYLES,
 } from '../utils/standbyPresets';
+import { SoundMixerWidget } from './Widgets';
 
 interface CustomizerDrawerProps {
   open: boolean;
@@ -22,6 +27,14 @@ interface CustomizerDrawerProps {
   onUpdateSettings: (patch: Partial<StandbySettings>) => void;
   accent: AccentTheme;
   media: MediaControllerState;
+  mixerLevels: AmbientMixerLevels;
+  onChangeMixerLevel: (id: AmbientLayerId, level: number) => void;
+  onResetMixer: () => void;
+  customProfiles: StandbyProfile[];
+  onApplyProfile: (profile: StandbyProfile) => void;
+  onSaveCustomProfile: (name: string) => void;
+  onDeleteCustomProfile: (id: string) => void;
+  onUploadVideoWallpaper: (file: File | null) => void;
 }
 
 type DrawerTab = 'styles' | 'wallpapers' | 'media' | 'clock';
@@ -33,11 +46,28 @@ export function CustomizerDrawer({
   onUpdateSettings,
   accent,
   media,
+  mixerLevels,
+  onChangeMixerLevel,
+  onResetMixer,
+  customProfiles,
+  onApplyProfile,
+  onSaveCustomProfile,
+  onDeleteCustomProfile,
+  onUploadVideoWallpaper,
 }: CustomizerDrawerProps) {
   const [activeTab, setActiveTab] = useState<DrawerTab>('styles');
+  const [profileName, setProfileName] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const videoWpInputRef = useRef<HTMLInputElement | null>(null);
 
   if (!open) return null;
+
+  const handleCreateProfile = () => {
+    const trimmed = profileName.trim();
+    if (!trimmed) return;
+    onSaveCustomProfile(trimmed);
+    setProfileName('');
+  };
 
   return (
     <div
@@ -48,7 +78,7 @@ export function CustomizerDrawer({
     >
       <div className="absolute inset-0" onClick={onClose} aria-hidden="true" />
 
-      <aside className="relative z-10 w-full max-w-md h-full bg-zinc-950/92 backdrop-blur-2xl border-l border-white/12 flex flex-col shadow-2xl">
+      <aside className="relative z-10 w-full max-w-md h-full bg-zinc-950/92 backdrop-blur-xl border-l border-white/12 flex flex-col shadow-2xl">
         {/* Drawer Header */}
         <div className="px-6 py-5 border-b border-white/10 flex items-center justify-between gap-4">
           <div>
@@ -72,7 +102,7 @@ export function CustomizerDrawer({
               [
                 { id: 'styles', label: 'Styles' },
                 { id: 'wallpapers', label: 'Wallpapers' },
-                { id: 'media', label: 'Media' },
+                { id: 'media', label: 'Audio' },
                 { id: 'clock', label: 'Clock' },
               ] as { id: DrawerTab; label: string }[]
             ).map((t) => {
@@ -97,7 +127,70 @@ export function CustomizerDrawer({
         <div className="flex-1 overflow-y-auto standby-scroll px-6 py-5 space-y-6">
           {activeTab === 'styles' && (
             <>
+              {/* Saved Profiles */}
               <section className="space-y-3">
+                <h3 className="text-xs font-semibold text-white/60">One-Click Profiles</h3>
+                <div className="grid grid-cols-2 gap-2">
+                  {[...BUILTIN_PROFILES, ...customProfiles].map((prof) => {
+                    const isCustom = !BUILTIN_PROFILES.some((b) => b.id === prof.id);
+                    return (
+                      <div
+                        key={prof.id}
+                        className="relative rounded-2xl border border-white/12 bg-white/5 hover:bg-white/10 transition-colors p-3 flex flex-col justify-between gap-1.5"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onApplyProfile(prof)}
+                          className="text-left w-full cursor-pointer"
+                        >
+                          <div className="text-xs font-semibold text-white truncate pr-5">
+                            {prof.name}
+                          </div>
+                          <p className="text-[11px] text-white/55 line-clamp-2 mt-0.5">
+                            {prof.description}
+                          </p>
+                        </button>
+                        {isCustom && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteCustomProfile(prof.id)}
+                            aria-label={`Delete profile ${prof.name}`}
+                            className="absolute top-2.5 right-2.5 p-1 rounded-md text-white/45 hover:text-red-300 cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <input
+                    type="text"
+                    value={profileName}
+                    onChange={(e) => setProfileName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleCreateProfile();
+                    }}
+                    placeholder="Save current setup as..."
+                    aria-label="New profile name"
+                    className="flex-1 min-w-0 bg-white/6 border border-white/12 rounded-xl px-3 py-2 text-xs text-white placeholder:text-white/40 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCreateProfile}
+                    disabled={!profileName.trim()}
+                    className="min-h-[36px] px-3 rounded-xl text-xs font-semibold text-black flex items-center gap-1.5 disabled:opacity-40 whitespace-nowrap shrink-0 cursor-pointer"
+                    style={{ backgroundColor: accent.primary }}
+                  >
+                    <BookmarkPlus className="w-3.5 h-3.5" />
+                    <span>Save</span>
+                  </button>
+                </div>
+              </section>
+
+              <section className="space-y-3 pt-2 border-t border-white/10">
                 <h3 className="text-xs font-semibold text-white/60">StandBy Screen Styles</h3>
                 <div className="space-y-2.5">
                   {STANDBY_STYLES.map((style) => {
@@ -137,7 +230,9 @@ export function CustomizerDrawer({
                         type="button"
                         onClick={() => onUpdateSettings({ accentId: theme.id as AccentThemeId })}
                         className={`min-h-[44px] px-3 py-2 rounded-xl border flex items-center gap-2 text-xs font-medium transition-colors cursor-pointer ${
-                          active ? 'bg-white/15 border-white/40 text-white' : 'bg-white/5 border-white/10 text-white/75 hover:bg-white/10'
+                          active
+                            ? 'bg-white/15 border-white/40 text-white'
+                            : 'bg-white/5 border-white/10 text-white/75 hover:bg-white/10'
                         }`}
                       >
                         <span
@@ -155,6 +250,37 @@ export function CustomizerDrawer({
 
           {activeTab === 'wallpapers' && (
             <>
+              <input
+                ref={videoWpInputRef}
+                type="file"
+                accept="video/mp4,video/webm,video/*"
+                className="hidden"
+                onChange={(e) => onUploadVideoWallpaper(e.target.files?.[0] ?? null)}
+              />
+
+              <div className="p-4 rounded-2xl bg-white/6 border border-white/10 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-white flex items-center gap-2">
+                    <Film className="w-4 h-4" style={{ color: accent.primary }} />
+                    <span>Video Live Wallpaper</span>
+                  </span>
+                  {settings.customVideoName && (
+                    <span className="text-xs text-white/55 truncate max-w-[140px]">
+                      {settings.customVideoName}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => videoWpInputRef.current?.click()}
+                  className="w-full min-h-[40px] rounded-xl text-xs font-semibold text-black flex items-center justify-center gap-2 cursor-pointer"
+                  style={{ backgroundColor: accent.primary }}
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Upload Looping Video (MP4 / WebM)</span>
+                </button>
+              </div>
+
               <section className="space-y-3">
                 <h3 className="text-xs font-semibold text-white/60">Live & Motion Wallpapers</h3>
                 <div className="grid grid-cols-1 gap-2.5">
@@ -171,7 +297,6 @@ export function CustomizerDrawer({
                             : 'bg-white/5 border-white/10 hover:bg-white/8'
                         }`}
                       >
-                        {/* Live Swatch Preview */}
                         <div
                           className="w-14 h-12 rounded-xl overflow-hidden shrink-0 border border-white/15"
                           style={
@@ -272,7 +397,14 @@ export function CustomizerDrawer({
           )}
 
           {activeTab === 'media' && (
-            <section className="space-y-4">
+            <section className="space-y-5">
+              <SoundMixerWidget
+                levels={mixerLevels}
+                onChangeLevel={onChangeMixerLevel}
+                onResetAll={onResetMixer}
+                accent={accent}
+              />
+
               <input
                 ref={fileInputRef}
                 type="file"
@@ -364,7 +496,10 @@ export function CustomizerDrawer({
                   {(
                     [
                       { id: 'media', label: 'Media Player' },
+                      { id: 'sound-mixer', label: 'Sound Mixer' },
                       { id: 'focus-timer', label: 'Focus Timer' },
+                      { id: 'alarm', label: 'Bedside Alarms' },
+                      { id: 'agenda', label: 'Daily Agenda' },
                       { id: 'weather', label: 'Weather' },
                       { id: 'world-clock', label: 'World Clocks' },
                       { id: 'quick-note', label: 'Desk Note' },
@@ -374,13 +509,33 @@ export function CustomizerDrawer({
                       key={w.id}
                       type="button"
                       onClick={() => onUpdateSettings({ activeWidgetRight: w.id })}
-                      className={`min-h-[44px] px-3 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+                      className={`min-h-[42px] px-3 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
                         settings.activeWidgetRight === w.id
                           ? 'bg-white/15 border-white/40 text-white'
                           : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10'
                       }`}
                     >
                       {w.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                <h3 className="text-xs font-semibold text-white/60">Photo Frame Slideshow Interval</h3>
+                <div className="grid grid-cols-4 gap-2">
+                  {[10, 15, 30, 45].map((sec) => (
+                    <button
+                      key={sec}
+                      type="button"
+                      onClick={() => onUpdateSettings({ photoIntervalSec: sec })}
+                      className={`min-h-[40px] rounded-xl border text-xs font-mono-tabular transition-colors cursor-pointer ${
+                        settings.photoIntervalSec === sec
+                          ? 'bg-white/15 border-white/40 text-white'
+                          : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10'
+                      }`}
+                    >
+                      {sec}s
                     </button>
                   ))}
                 </div>
@@ -403,6 +558,16 @@ export function CustomizerDrawer({
                     type="checkbox"
                     checked={settings.showSeconds}
                     onChange={(e) => onUpdateSettings({ showSeconds: e.target.checked })}
+                    className="w-4 h-4 accent-white"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between py-1.5 cursor-pointer">
+                  <span className="text-sm text-white/85">Swipe Left / Right to Switch Style</span>
+                  <input
+                    type="checkbox"
+                    checked={settings.swipeGesturesEnabled}
+                    onChange={(e) => onUpdateSettings({ swipeGesturesEnabled: e.target.checked })}
                     className="w-4 h-4 accent-white"
                   />
                 </label>

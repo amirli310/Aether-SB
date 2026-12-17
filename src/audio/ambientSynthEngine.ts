@@ -1,8 +1,15 @@
-import { SynthTrack } from '../types/standby';
+import { AmbientLayerId, AmbientMixerLevels, SynthTrack } from '../types/standby';
+
+interface ActiveLayerNode {
+  source: AudioBufferSourceNode;
+  gain: GainNode;
+  lfo?: OscillatorNode;
+}
 
 class AmbientSynthEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private mixerBusGain: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
   private stepTimer: number | null = null;
   private noiseSource: AudioBufferSourceNode | null = null;
@@ -12,6 +19,13 @@ class AmbientSynthEngine {
   private isPlaying = false;
   private activePreset: SynthTrack['synthPreset'] = 'felt-piano';
   private freqBins = new Uint8Array(32);
+  private activeLayers: Partial<Record<AmbientLayerId, ActiveLayerNode>> = {};
+  private layerLevels: AmbientMixerLevels = {
+    rain: 0,
+    fireplace: 0,
+    ocean: 0,
+    'brown-noise': 0,
+  };
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -24,12 +38,16 @@ class AmbientSynthEngine {
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = this.volume * 0.35;
 
+      this.mixerBusGain = this.ctx.createGain();
+      this.mixerBusGain.gain.value = 0.55;
+
       this.analyser = this.ctx.createAnalyser();
       this.analyser.fftSize = 64;
       this.analyser.smoothingTimeConstant = 0.82;
       this.freqBins = new Uint8Array(this.analyser.frequencyBinCount);
 
       this.masterGain.connect(this.analyser);
+      this.mixerBusGain.connect(this.analyser);
       this.analyser.connect(this.ctx.destination);
     }
 
@@ -46,6 +64,116 @@ class AmbientSynthEngine {
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(this.volume * 0.35, this.ctx.currentTime, 0.06);
     }
+  }
+
+  public setLayerLevel(layerId: AmbientLayerId, level: number) {
+    const clamped = Math.max(0, Math.min(1, level));
+    this.layerLevels[layerId] = clamped;
+
+    if (clamped <= 0.01) {
+      this.stopLayer(layerId);
+      return;
+    }
+
+    const ctx = this.ensureContext();
+    if (!ctx || !this.mixerBusGain) return;
+
+    const existing = this.activeLayers[layerId];
+    if (existing) {
+      existing.gain.gain.setTargetAtTime(clamped * 0.45, ctx.currentTime, 0.08);
+      return;
+    }
+
+    // Create procedural noise buffer tailored to the layer character
+    const bufferSize = ctx.sampleRate * 3;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+
+    let lastOut = 0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      if (layerId === 'brown-noise' || layerId === 'ocean') {
+        data[i] = (lastOut + 0.025 * white) / 1.025;
+        lastOut = data[i];
+      } else if (layerId === 'fireplace') {
+        const crackle = Math.random() > 0.9965 ? (Math.random() * 2 - 1) * 0.9 : 0;
+        data[i] = ((lastOut + 0.04 * white) / 1.04) * 0.5 + crackle * 0.4;
+        lastOut = (lastOut + 0.04 * white) / 1.04;
+      } else {
+        // Rain
+        data[i] = (lastOut + 0.08 * white) / 1.08;
+        lastOut = data[i];
+      }
+    }
+
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    gain.gain.value = clamped * 0.45;
+
+    let lfo: OscillatorNode | undefined;
+
+    if (layerId === 'rain') {
+      filter.type = 'bandpass';
+      filter.frequency.value = 1350;
+      filter.Q.value = 0.55;
+      source.connect(filter);
+      filter.connect(gain);
+    } else if (layerId === 'fireplace') {
+      filter.type = 'lowpass';
+      filter.frequency.value = 1800;
+      source.connect(filter);
+      filter.connect(gain);
+    } else if (layerId === 'ocean') {
+      filter.type = 'lowpass';
+      filter.frequency.value = 480;
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.value = 260;
+      lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = 0.12; // ~8s gentle wave swell
+      lfo.connect(lfoGain);
+      lfoGain.connect(filter.frequency);
+      lfo.start();
+      source.connect(filter);
+      filter.connect(gain);
+    } else {
+      // brown-noise
+      filter.type = 'lowpass';
+      filter.frequency.value = 340;
+      source.connect(filter);
+      filter.connect(gain);
+    }
+
+    gain.connect(this.mixerBusGain);
+    source.start();
+    this.activeLayers[layerId] = { source, gain, lfo };
+  }
+
+  public setAllMixerLevels(levels: AmbientMixerLevels) {
+    (Object.keys(levels) as AmbientLayerId[]).forEach((key) => {
+      this.setLayerLevel(key, levels[key]);
+    });
+  }
+
+  private stopLayer(layerId: AmbientLayerId) {
+    const node = this.activeLayers[layerId];
+    if (!node) return;
+    try {
+      node.source.stop();
+      node.source.disconnect();
+      node.gain.disconnect();
+      if (node.lfo) {
+        node.lfo.stop();
+        node.lfo.disconnect();
+      }
+    } catch {
+      // ignore
+    }
+    delete this.activeLayers[layerId];
   }
 
   public startSynth(preset: SynthTrack['synthPreset'], bpm: number) {
@@ -128,16 +256,16 @@ class AmbientSynthEngine {
 
     const chordsByPreset: Record<SynthTrack['synthPreset'], number[][]> = {
       'felt-piano': [
-        [293.66, 349.23, 440.0, 523.25], // Dm7
-        [261.63, 329.63, 392.0, 493.88], // Cmaj7
-        [233.08, 293.66, 349.23, 440.0], // Bbmaj7
-        [220.0, 261.63, 329.63, 392.0], // Am7
+        [293.66, 349.23, 440.0, 523.25],
+        [261.63, 329.63, 392.0, 493.88],
+        [233.08, 293.66, 349.23, 440.0],
+        [220.0, 261.63, 329.63, 392.0],
       ],
       'rain-lofi': [
-        [246.94, 293.66, 369.99, 440.0], // Bm7
-        [220.0, 261.63, 329.63, 392.0], // Am7
-        [196.0, 246.94, 293.66, 369.99], // Gmaj7
-        [164.81, 246.94, 293.66, 369.99], // Em9
+        [246.94, 293.66, 369.99, 440.0],
+        [220.0, 261.63, 329.63, 392.0],
+        [196.0, 246.94, 293.66, 369.99],
+        [164.81, 246.94, 293.66, 369.99],
       ],
       'deep-pad': [
         [130.81, 196.0, 246.94, 329.63],
@@ -158,14 +286,12 @@ class AmbientSynthEngine {
     const noteIndex = this.stepIndex % 4;
     const chord = progression[chordIndex];
 
-    // Play chord pad on bar start
     if (noteIndex === 0) {
       for (const freq of chord) {
         this.playTone(ctx, freq * 0.5, now, 2.8, 'sine', 0.08, 700);
       }
     }
 
-    // Gentle melodic note
     const noteFreq = chord[noteIndex];
     const waveType: OscillatorType =
       this.activePreset === 'solstice-arp' ? 'triangle' : 'sine';
@@ -213,29 +339,28 @@ class AmbientSynthEngine {
     const now = ctx.currentTime;
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((freq, idx) => {
-      this.playTone(ctx, freq, now + idx * 0.18, 1.4, 'sine', 0.2, 2400);
+      this.playTone(ctx, freq, now + idx * 0.18, 1.4, 'sine', 0.22, 2400);
     });
   }
 
   public getSpectrumBars(count: number, tSec: number, isPlayingActive: boolean): number[] {
-    if (!isPlayingActive) {
+    const hasMixerActive = Object.values(this.layerLevels).some((v) => v > 0.01);
+    if (!isPlayingActive && !hasMixerActive) {
       return Array.from({ length: count }, () => 0.08);
     }
 
-    if (this.analyser && this.ctx && this.ctx.state === 'running' && this.isPlaying) {
+    if (this.analyser && this.ctx && this.ctx.state === 'running' && (this.isPlaying || hasMixerActive)) {
       this.analyser.getByteFrequencyData(this.freqBins);
       const result: number[] = [];
       for (let i = 0; i < count; i++) {
         const binIdx = Math.min(this.freqBins.length - 1, Math.floor((i / count) * 16));
         const val = this.freqBins[binIdx] / 255;
-        // Blend subtle harmonic floor so silent envelope tails stay alive visually
-        const floor = 0.15 + 0.12 * Math.sin(tSec * 3.1 + i * 0.65);
+        const floor = 0.14 + 0.12 * Math.sin(tSec * 3.1 + i * 0.65);
         result.push(Math.max(floor, val));
       }
       return result;
     }
 
-    // Smooth deterministic visual spectrum when playing local media or before audio unlock
     return Array.from({ length: count }, (_, i) => {
       const wave =
         0.35 +

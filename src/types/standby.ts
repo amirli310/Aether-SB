@@ -2,6 +2,8 @@ export type StandbyStyleId =
   | 'editorial-split'
   | 'precision-analog'
   | 'kinetic-flip'
+  | 'nixie-vfd'
+  | 'photo-frame'
   | 'cinema-media'
   | 'bento-hud'
   | 'nightstand-oled';
@@ -13,15 +15,30 @@ export type LiveWallpaperId =
   | 'midnight-rain'
   | 'topographic-waves'
   | 'spectrum-horizon'
+  | 'synth-grid'
+  | 'particle-field'
   | 'gallery-alpine'
   | 'gallery-ocean'
-  | 'gallery-architecture';
+  | 'gallery-architecture'
+  | 'custom-video';
 
-export type WidgetSlotId = 'media' | 'focus-timer' | 'weather' | 'world-clock' | 'quick-note';
+export type WidgetSlotId =
+  | 'media'
+  | 'focus-timer'
+  | 'weather'
+  | 'world-clock'
+  | 'alarm'
+  | 'agenda'
+  | 'sound-mixer'
+  | 'quick-note';
 
 export type AccentThemeId = 'glacier' | 'amber' | 'sage' | 'crimson' | 'ivory' | 'cobalt';
 
 export type ClockFontStyle = 'geometric' | 'editorial' | 'mono';
+
+export type AmbientLayerId = 'rain' | 'fireplace' | 'ocean' | 'brown-noise';
+
+export type AmbientMixerLevels = Record<AmbientLayerId, number>;
 
 export interface StandbyStyleMeta {
   id: StandbyStyleId;
@@ -34,7 +51,7 @@ export interface StandbyStyleMeta {
 export interface LiveWallpaperMeta {
   id: LiveWallpaperId;
   name: string;
-  category: 'Procedural Live' | 'Cinematic Motion';
+  category: 'Procedural Live' | 'Cinematic Motion' | 'Custom Video';
   description: string;
   palette: [string, string, string];
   imagePath?: string;
@@ -75,12 +92,46 @@ export interface WeatherPreset {
   id: string;
   city: string;
   tempC: number;
-  condition: 'Clear Night' | 'Misty Dawn' | 'Partly Cloudy' | 'Light Rain' | 'Crisp Breeze';
+  condition: 'Clear Night' | 'Misty Dawn' | 'Partly Cloudy' | 'Light Rain' | 'Crisp Breeze' | 'Clear Sky' | 'Overcast';
   highC: number;
   lowC: number;
   humidity: number;
   uvIndex: number;
   windKmh: number;
+  sunrise?: string;
+  sunset?: string;
+  isLive?: boolean;
+}
+
+export interface StandbyAlarm {
+  id: string;
+  hour24: number;
+  minute: number;
+  label: string;
+  enabled: boolean;
+  gradualWake: boolean;
+}
+
+export interface AgendaItem {
+  id: string;
+  time: string;
+  title: string;
+  completed: boolean;
+}
+
+export interface PhotoFrameItem {
+  id: string;
+  url: string;
+  caption: string;
+  isLocal?: boolean;
+}
+
+export interface StandbyProfile {
+  id: string;
+  name: string;
+  description: string;
+  patch: Partial<StandbySettings>;
+  mixer?: Partial<AmbientMixerLevels>;
 }
 
 export interface StandbySettings {
@@ -101,4 +152,9 @@ export interface StandbySettings {
   selectedWeatherCityId: string;
   quickNote: string;
   autoHideDock: boolean;
+  photoIntervalSec: number;
+  nixieVariant: 'amber' | 'vfd';
+  swipeGesturesEnabled: boolean;
+  customVideoUrl?: string;
+  customVideoName?: string;
 }

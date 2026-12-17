@@ -1,6 +1,11 @@
 import {
   AccentTheme,
+  AgendaItem,
+  AmbientMixerLevels,
   LiveWallpaperMeta,
+  PhotoFrameItem,
+  StandbyAlarm,
+  StandbyProfile,
   StandbySettings,
   StandbyStyleMeta,
   SynthTrack,
@@ -29,6 +34,20 @@ export const STANDBY_STYLES: StandbyStyleMeta[] = [
     subtitle: 'Tactile split-flap mechanical numerals with ambient audio ribbon',
     badge: 'Mechanical',
     recommendedWallpaper: 'liquid-mesh',
+  },
+  {
+    id: 'nixie-vfd',
+    name: 'Nixie & VFD',
+    subtitle: 'Warm vacuum cathode glass tubes or emerald VFD instrument display',
+    badge: 'Vacuum Tube',
+    recommendedWallpaper: 'synth-grid',
+  },
+  {
+    id: 'photo-frame',
+    name: 'Photo Frame',
+    subtitle: 'Minimalist Ken Burns photo gallery with corner clock and custom uploads',
+    badge: 'Gallery',
+    recommendedWallpaper: 'gallery-alpine',
   },
   {
     id: 'cinema-media',
@@ -97,6 +116,20 @@ export const LIVE_WALLPAPERS: LiveWallpaperMeta[] = [
     palette: ['#050507', '#fb7185', '#38bdf8'],
   },
   {
+    id: 'synth-grid',
+    name: 'Horizon Grid',
+    category: 'Procedural Live',
+    description: 'Perspective architectural horizon grid drifting toward dusk.',
+    palette: ['#090612', '#f59e0b', '#6366f1'],
+  },
+  {
+    id: 'particle-field',
+    name: 'Constellation',
+    category: 'Procedural Live',
+    description: 'Drifting luminous nodes linked by soft geometric constellation lines.',
+    palette: ['#04070e', '#38bdf8', '#94a3b8'],
+  },
+  {
     id: 'gallery-alpine',
     name: 'Alpine Dusk',
     category: 'Cinematic Motion',
@@ -119,6 +152,13 @@ export const LIVE_WALLPAPERS: LiveWallpaperMeta[] = [
     description: 'Architectural golden hour light beams across warm stone.',
     palette: ['#2b2620', '#a68a64', '#ede0d4'],
     imagePath: '/src/assets/images/wallpaper_architectural_shadow_1797503967336.jpg',
+  },
+  {
+    id: 'custom-video',
+    name: 'Custom Video Loop',
+    category: 'Custom Video',
+    description: 'Play your own uploaded MP4 or WebM video as a looping wallpaper.',
+    palette: ['#09090b', '#38bdf8', '#f59e0b'],
   },
 ];
 
@@ -239,6 +279,8 @@ export const WEATHER_PRESETS: WeatherPreset[] = [
     humidity: 78,
     uvIndex: 2,
     windKmh: 16,
+    sunrise: '07:18',
+    sunset: '16:52',
   },
   {
     id: 'zurich',
@@ -250,6 +292,8 @@ export const WEATHER_PRESETS: WeatherPreset[] = [
     humidity: 64,
     uvIndex: 1,
     windKmh: 9,
+    sunrise: '08:06',
+    sunset: '16:37',
   },
   {
     id: 'tokyo',
@@ -261,6 +305,8 @@ export const WEATHER_PRESETS: WeatherPreset[] = [
     humidity: 52,
     uvIndex: 3,
     windKmh: 14,
+    sunrise: '06:44',
+    sunset: '16:30',
   },
   {
     id: 'london',
@@ -272,6 +318,108 @@ export const WEATHER_PRESETS: WeatherPreset[] = [
     humidity: 86,
     uvIndex: 1,
     windKmh: 21,
+    sunrise: '08:01',
+    sunset: '15:52',
+  },
+];
+
+export const DEFAULT_PHOTOS: PhotoFrameItem[] = [
+  {
+    id: 'photo-alpine',
+    url: '/src/assets/images/wallpaper_alpine_dusk_1797503966583.jpg',
+    caption: 'Alpine Peaks at Twilight Blue Hour',
+  },
+  {
+    id: 'photo-ocean',
+    url: '/src/assets/images/wallpaper_ocean_horizon_1797503967988.jpg',
+    caption: 'Calm Ocean Horizon at Dawn',
+  },
+  {
+    id: 'photo-arch',
+    url: '/src/assets/images/wallpaper_architectural_shadow_1797503967336.jpg',
+    caption: 'Travertine Sunlight & Quiet Shadows',
+  },
+  {
+    id: 'photo-solstice',
+    url: '/src/assets/images/album_solstice_ambient_1797503969179.jpg',
+    caption: 'Solstice Eclipse over Obsidian Dunes',
+  },
+];
+
+export const DEFAULT_ALARMS: StandbyAlarm[] = [
+  { id: 'alarm-1', hour24: 7, minute: 0, label: 'Morning Wake', enabled: true, gradualWake: true },
+  { id: 'alarm-2', hour24: 22, minute: 30, label: 'Wind Down', enabled: false, gradualWake: false },
+];
+
+export const DEFAULT_AGENDA: AgendaItem[] = [
+  { id: 'ag-1', time: '09:30', title: 'Morning Architecture Review', completed: true },
+  { id: 'ag-2', time: '11:30', title: 'Deep Focus Design Sprint', completed: false },
+  { id: 'ag-3', time: '14:00', title: 'Product Sync & Demo Prep', completed: false },
+  { id: 'ag-4', time: '17:15', title: 'Evening Reading & Walk', completed: false },
+];
+
+export const DEFAULT_MIXER_LEVELS: AmbientMixerLevels = {
+  rain: 0,
+  fireplace: 0,
+  ocean: 0,
+  'brown-noise': 0,
+};
+
+export const BUILTIN_PROFILES: StandbyProfile[] = [
+  {
+    id: 'profile-morning',
+    name: 'Morning Desk',
+    description: 'StandBy Split with Travertine Sun light & Weather overview',
+    patch: {
+      styleId: 'editorial-split',
+      wallpaperId: 'gallery-architecture',
+      accentId: 'amber',
+      nightRedShift: false,
+      dimLevel: 0.14,
+      activeWidgetRight: 'agenda',
+    },
+    mixer: { rain: 0, fireplace: 0, ocean: 0, 'brown-noise': 0 },
+  },
+  {
+    id: 'profile-deep-work',
+    name: 'Deep Work',
+    description: 'Precision Analog dial with Focus Timer & subtle Brown Noise',
+    patch: {
+      styleId: 'editorial-split',
+      wallpaperId: 'topographic-waves',
+      accentId: 'glacier',
+      nightRedShift: false,
+      dimLevel: 0.18,
+      activeWidgetRight: 'focus-timer',
+    },
+    mixer: { rain: 0.25, fireplace: 0, ocean: 0, 'brown-noise': 0.3 },
+  },
+  {
+    id: 'profile-bedside',
+    name: 'Bedside Sleep',
+    description: 'Nightstand OLED red mode with pixel drift & ocean surf ambience',
+    patch: {
+      styleId: 'nightstand-oled',
+      wallpaperId: 'spectrum-horizon',
+      accentId: 'crimson',
+      nightRedShift: true,
+      oledPixelShift: true,
+      dimLevel: 0.55,
+    },
+    mixer: { rain: 0, fireplace: 0, ocean: 0.35, 'brown-noise': 0.15 },
+  },
+  {
+    id: 'profile-cinema',
+    name: 'Cinema Lounge',
+    description: 'Cinema Stage with Midnight Rain bokeh & warm fireplace crackle',
+    patch: {
+      styleId: 'cinema-media',
+      wallpaperId: 'midnight-rain',
+      accentId: 'amber',
+      nightRedShift: false,
+      dimLevel: 0.12,
+    },
+    mixer: { rain: 0.3, fireplace: 0.4, ocean: 0, 'brown-noise': 0 },
   },
 ];
 
@@ -293,21 +441,30 @@ export const DEFAULT_SETTINGS: StandbySettings = {
   selectedWeatherCityId: 'sf',
   quickNote: 'Deep focus session — quiet desk hours until 11:30.',
   autoHideDock: false,
+  photoIntervalSec: 15,
+  nixieVariant: 'amber',
+  swipeGesturesEnabled: true,
 };
 
-const STORAGE_KEY = 'aether_standby_settings_v1';
+const STORAGE_KEY = 'aether_standby_settings_v2';
+const ALARMS_KEY = 'aether_standby_alarms_v1';
+const AGENDA_KEY = 'aether_standby_agenda_v1';
+const PROFILES_KEY = 'aether_standby_custom_profiles_v1';
 
 export function loadStandbySettings(): StandbySettings {
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
       return DEFAULT_SETTINGS;
     }
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(STORAGE_KEY) || window.localStorage.getItem('aether_standby_settings_v1');
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<StandbySettings>;
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
+      // Blob object URLs don't survive page reloads
+      customVideoUrl: undefined,
+      wallpaperId: parsed.wallpaperId === 'custom-video' ? 'aurora-silk' : (parsed.wallpaperId ?? DEFAULT_SETTINGS.wallpaperId),
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -317,9 +474,67 @@ export function loadStandbySettings(): StandbySettings {
 export function saveStandbySettings(settings: StandbySettings): void {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+      const toPersist = { ...settings, customVideoUrl: undefined };
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(toPersist));
     }
   } catch {
-    // Ignore storage quota errors in restricted environments
+    // Ignore storage quota errors
+  }
+}
+
+export function loadAlarms(): StandbyAlarm[] {
+  try {
+    const raw = window.localStorage.getItem(ALARMS_KEY);
+    if (!raw) return DEFAULT_ALARMS;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : DEFAULT_ALARMS;
+  } catch {
+    return DEFAULT_ALARMS;
+  }
+}
+
+export function saveAlarms(alarms: StandbyAlarm[]): void {
+  try {
+    window.localStorage.setItem(ALARMS_KEY, JSON.stringify(alarms));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadAgenda(): AgendaItem[] {
+  try {
+    const raw = window.localStorage.getItem(AGENDA_KEY);
+    if (!raw) return DEFAULT_AGENDA;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : DEFAULT_AGENDA;
+  } catch {
+    return DEFAULT_AGENDA;
+  }
+}
+
+export function saveAgenda(items: AgendaItem[]): void {
+  try {
+    window.localStorage.setItem(AGENDA_KEY, JSON.stringify(items));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadCustomProfiles(): StandbyProfile[] {
+  try {
+    const raw = window.localStorage.getItem(PROFILES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomProfiles(profiles: StandbyProfile[]): void {
+  try {
+    window.localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
+  } catch {
+    // ignore
   }
 }

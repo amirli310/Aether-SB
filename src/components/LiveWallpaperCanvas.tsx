@@ -11,6 +11,7 @@ interface LiveWallpaperCanvasProps {
   dimLevel: number;
   nightRedShift: boolean;
   audioEnergyRef: React.MutableRefObject<number>;
+  customVideoUrl?: string;
 }
 
 interface Star {
@@ -39,6 +40,14 @@ interface BokehOrb {
   alpha: number;
 }
 
+interface ParticleNode {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+}
+
 export function LiveWallpaperCanvas({
   wallpaperId,
   styleId,
@@ -48,10 +57,18 @@ export function LiveWallpaperCanvas({
   dimLevel,
   nightRedShift,
   audioEnergyRef,
+  customVideoUrl,
 }: LiveWallpaperCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const pointerRef = useRef<{ x: number; y: number; active: boolean }>({
+    x: 0.5,
+    y: 0.5,
+    active: false,
+  });
+
   const wallpaperMeta = LIVE_WALLPAPERS.find((w) => w.id === wallpaperId) ?? LIVE_WALLPAPERS[0];
   const isGallery = wallpaperMeta.category === 'Cinematic Motion' && Boolean(wallpaperMeta.imagePath);
+  const isCustomVideo = wallpaperId === 'custom-video' && Boolean(customVideoUrl);
   const isNightstandOled = styleId === 'nightstand-oled';
 
   const propsRef = useRef({
@@ -73,7 +90,19 @@ export function LiveWallpaperCanvas({
   };
 
   useEffect(() => {
-    if (isGallery) return;
+    const onPointerMove = (e: PointerEvent) => {
+      pointerRef.current = {
+        x: e.clientX / Math.max(1, window.innerWidth),
+        y: e.clientY / Math.max(1, window.innerHeight),
+        active: true,
+      };
+    };
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    return () => window.removeEventListener('pointermove', onPointerMove);
+  }, []);
+
+  useEffect(() => {
+    if (isGallery || isCustomVideo) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d', { alpha: false });
@@ -98,7 +127,6 @@ export function LiveWallpaperCanvas({
     resize();
     window.addEventListener('resize', resize);
 
-    // Deterministic seeds for stars, rain, bokeh
     const stars: Star[] = Array.from({ length: 130 }, (_, i) => ({
       x: ((i * 73) % 1000) / 1000,
       y: ((i * 197) % 1000) / 1000,
@@ -125,6 +153,14 @@ export function LiveWallpaperCanvas({
       alpha: 0.05 + ((i * 7) % 12) / 100,
     }));
 
+    const particles: ParticleNode[] = Array.from({ length: 42 }, (_, i) => ({
+      x: ((i * 157 + 23) % 1000) / 1000,
+      y: ((i * 263 + 51) % 1000) / 1000,
+      vx: ((((i * 11) % 7) - 3) * 0.00018) || 0.00012,
+      vy: ((((i * 13) % 7) - 3) * 0.00016) || -0.00011,
+      r: 1.4 + ((i * 7) % 4) * 0.45,
+    }));
+
     let rafId = 0;
     let timerId = 0;
     let disposed = false;
@@ -136,14 +172,19 @@ export function LiveWallpaperCanvas({
       if (disposed) return;
       const dt = Math.min(0.08, Math.max(0.016, (now - lastTs) / 1000));
       lastTs = now;
-      const { wallpaperId: wp, accent: acc, speed: spd, audioEnergyRef: energyRef, isNightstandOled: oled, nightRedShift: redShift } =
-        propsRef.current;
+      const {
+        wallpaperId: wp,
+        accent: acc,
+        speed: spd,
+        audioEnergyRef: energyRef,
+        isNightstandOled: oled,
+        nightRedShift: redShift,
+      } = propsRef.current;
 
       const energy = energyRef.current || 0;
       simTime += dt * (prefersReducedMotion ? 0 : spd);
 
       if (oled && !redShift) {
-        // Pure deep OLED obsidian with subtle whisper glow
         ctx.fillStyle = '#000000';
         ctx.fillRect(0, 0, width, height);
         const pulse = 0.06 + energy * 0.06 + Math.sin(simTime * 0.4) * 0.015;
@@ -212,7 +253,6 @@ export function LiveWallpaperCanvas({
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, width, height);
 
-        // Soft drifting nebula
         const nx = width * (0.5 + Math.sin(simTime * 0.09) * 0.14);
         const ny = height * (0.45 + Math.cos(simTime * 0.07) * 0.1);
         const neb = ctx.createRadialGradient(nx, ny, 10, nx, ny, Math.max(width, height) * 0.42);
@@ -261,7 +301,6 @@ export function LiveWallpaperCanvas({
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, width, height);
 
-        // Bokeh orbs
         for (const orb of bokehOrbs) {
           orb.x = (orb.x + orb.vx * spd + 1) % 1;
           orb.y = (orb.y + orb.vy * spd + 1) % 1;
@@ -279,7 +318,6 @@ export function LiveWallpaperCanvas({
           ctx.restore();
         }
 
-        // Rain streaks
         ctx.lineWidth = 1;
         for (const drop of raindrops) {
           if (!prefersReducedMotion) {
@@ -355,6 +393,112 @@ export function LiveWallpaperCanvas({
           ctx.fillStyle = `rgba(248, 250, 252, ${0.05 + centerWeight * 0.08})`;
           ctx.fillRect(x, horizonY + 2, w, wave * 0.45);
         }
+      } else if (wp === 'synth-grid') {
+        const horizonY = height * 0.46;
+        const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
+        sky.addColorStop(0, '#05040d');
+        sky.addColorStop(0.65, '#120c24');
+        sky.addColorStop(1, '#24132a');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, width, horizonY);
+
+        // Warm sunset disc behind horizon
+        const sunGrad = ctx.createRadialGradient(
+          width * 0.5,
+          horizonY - 24,
+          6,
+          width * 0.5,
+          horizonY - 24,
+          height * 0.22 * (1 + energy * 0.14)
+        );
+        sunGrad.addColorStop(0, 'rgba(251, 191, 36, 0.45)');
+        sunGrad.addColorStop(0.55, 'rgba(244, 63, 94, 0.20)');
+        sunGrad.addColorStop(1, 'rgba(18, 12, 36, 0)');
+        ctx.fillStyle = sunGrad;
+        ctx.fillRect(0, 0, width, horizonY);
+
+        // Ground plane
+        ctx.fillStyle = '#05050b';
+        ctx.fillRect(0, horizonY, width, height - horizonY);
+
+        // Perspective radiating lines
+        ctx.strokeStyle = acc.glow;
+        ctx.lineWidth = 1;
+        const vanishX = width * 0.5;
+        for (let i = -12; i <= 12; i++) {
+          ctx.beginPath();
+          ctx.moveTo(vanishX + i * (width * 0.02), horizonY);
+          ctx.lineTo(vanishX + i * (width * 0.14), height);
+          ctx.stroke();
+        }
+
+        // Moving horizontal depth lines
+        const scroll = (simTime * 0.35) % 1;
+        for (let i = 0; i < 14; i++) {
+          const t = (i + scroll) / 14;
+          const y = horizonY + Math.pow(t, 2.2) * (height - horizonY);
+          ctx.strokeStyle = `rgba(248, 250, 252, ${0.06 + t * 0.22})`;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(width, y);
+          ctx.stroke();
+        }
+      } else if (wp === 'particle-field' || wp === 'custom-video') {
+        const bg = ctx.createLinearGradient(0, 0, width, height);
+        bg.addColorStop(0, '#04070e');
+        bg.addColorStop(1, '#090e1a');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, width, height);
+
+        const maxDist = Math.min(width, height) * 0.22;
+        const ptr = pointerRef.current;
+
+        for (const p of particles) {
+          if (!prefersReducedMotion) {
+            p.x = (p.x + p.vx * spd + 1) % 1;
+            p.y = (p.y + p.vy * spd + 1) % 1;
+          }
+          const px = p.x * width;
+          const py = p.y * height;
+
+          ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+          ctx.beginPath();
+          ctx.arc(px, py, p.r * (1 + energy * 0.4), 0, Math.PI * 2);
+          ctx.fill();
+
+          if (ptr.active) {
+            const dx = ptr.x * width - px;
+            const dy = ptr.y * height - py;
+            const dist = Math.hypot(dx, dy);
+            if (dist < maxDist * 1.25) {
+              ctx.strokeStyle = acc.primary;
+              ctx.globalAlpha = (1 - dist / (maxDist * 1.25)) * 0.45;
+              ctx.beginPath();
+              ctx.moveTo(px, py);
+              ctx.lineTo(ptr.x * width, ptr.y * height);
+              ctx.stroke();
+              ctx.globalAlpha = 1;
+            }
+          }
+        }
+
+        ctx.lineWidth = 0.8;
+        for (let i = 0; i < particles.length; i++) {
+          for (let j = i + 1; j < particles.length; j++) {
+            const ax = particles[i].x * width;
+            const ay = particles[i].y * height;
+            const bx = particles[j].x * width;
+            const by = particles[j].y * height;
+            const d = Math.hypot(ax - bx, ay - by);
+            if (d < maxDist) {
+              ctx.strokeStyle = `rgba(148, 163, 184, ${(1 - d / maxDist) * 0.28})`;
+              ctx.beginPath();
+              ctx.moveTo(ax, ay);
+              ctx.lineTo(bx, by);
+              ctx.stroke();
+            }
+          }
+        }
       }
 
       if (!prefersReducedMotion && !disposed) {
@@ -374,7 +518,7 @@ export function LiveWallpaperCanvas({
       if (timerId) window.clearTimeout(timerId);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [isGallery]);
+  }, [isGallery, isCustomVideo]);
 
   const effectiveRedShift = nightRedShift || isNightstandOled;
 
@@ -385,7 +529,25 @@ export function LiveWallpaperCanvas({
       data-wallpaper-id={wallpaperId}
       data-night-redshift={effectiveRedShift ? 'true' : 'false'}
     >
-      {isGallery && wallpaperMeta.imagePath ? (
+      {isCustomVideo && customVideoUrl ? (
+        <div
+          className="absolute inset-0 w-full h-full"
+          style={{
+            filter: blurPx > 0 ? `blur(${blurPx}px)` : undefined,
+            transform: blurPx > 0 ? 'scale(1.06)' : undefined,
+          }}
+        >
+          <video
+            src={customVideoUrl}
+            autoPlay
+            loop
+            muted
+            playsInline
+            className="w-full h-full object-cover"
+          />
+          <div className="absolute inset-0 bg-black/35" />
+        </div>
+      ) : isGallery && wallpaperMeta.imagePath ? (
         <div
           className="absolute inset-0 w-full h-full"
           style={{
@@ -424,7 +586,7 @@ export function LiveWallpaperCanvas({
         }}
       />
 
-      {/* Night Red-Shift Filter (Apple StandBy Low-Light Red Mode) */}
+      {/* Night Red-Shift Filter */}
       {effectiveRedShift && (
         <div
           className="absolute inset-0 transition-opacity duration-500"
