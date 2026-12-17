@@ -1,0 +1,6 @@
+{
+  "name": "Aether StandBy",
+  "description": "An atmospheric, multi-style desk standby screen featuring live procedural wallpapers, precision clocks, focus widgets, and an interactive music and video media player.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

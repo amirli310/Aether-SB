@@ -1,0 +1,107 @@
+export interface FormattedClockParts {
+  hours: string;
+  minutes: string;
+  seconds: string;
+  period: 'AM' | 'PM' | '';
+  dayName: string;
+  shortDate: string;
+  fullDate: string;
+}
+
+export interface AnalogAngles {
+  hourAngle: number;
+  minuteAngle: number;
+  secondAngle: number;
+}
+
+export function formatClockParts(
+  date: Date,
+  use24Hour: boolean,
+  timeZone?: string
+): FormattedClockParts {
+  const tzOptions: Intl.DateTimeFormatOptions = timeZone ? { timeZone } : {};
+
+  const partsFormatter = new Intl.DateTimeFormat('en-US', {
+    ...tzOptions,
+    hour12: !use24Hour,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+
+  const parts = partsFormatter.formatToParts(date);
+  let rawHour = parts.find((p) => p.type === 'hour')?.value ?? '12';
+  const minutes = parts.find((p) => p.type === 'minute')?.value ?? '00';
+  const seconds = parts.find((p) => p.type === 'second')?.value ?? '00';
+  const dayPeriodRaw = parts.find((p) => p.type === 'dayPeriod')?.value?.toUpperCase() ?? '';
+
+  if (use24Hour && rawHour === '24') {
+    rawHour = '00';
+  }
+
+  const dayName = new Intl.DateTimeFormat('en-US', {
+    ...tzOptions,
+    weekday: 'long',
+  }).format(date);
+
+  const shortDate = new Intl.DateTimeFormat('en-US', {
+    ...tzOptions,
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  }).format(date);
+
+  const fullDate = new Intl.DateTimeFormat('en-US', {
+    ...tzOptions,
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(date);
+
+  return {
+    hours: rawHour.padStart(2, '0'),
+    minutes: minutes.padStart(2, '0'),
+    seconds: seconds.padStart(2, '0'),
+    period: use24Hour ? '' : dayPeriodRaw === 'PM' ? 'PM' : 'AM',
+    dayName,
+    shortDate,
+    fullDate,
+  };
+}
+
+export function getAnalogAngles(date: Date, smoothSweep = true): AnalogAngles {
+  const ms = smoothSweep ? date.getMilliseconds() : 0;
+  const seconds = date.getSeconds() + ms / 1000;
+  const minutes = date.getMinutes() + seconds / 60;
+  const hours = (date.getHours() % 12) + minutes / 60;
+
+  return {
+    hourAngle: hours * 30,
+    minuteAngle: minutes * 6,
+    secondAngle: seconds * 6,
+  };
+}
+
+export function formatDurationSeconds(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(Number.isFinite(totalSeconds) ? totalSeconds : 0));
+  const hrs = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+
+  if (hrs > 0) {
+    return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+export function convertTemperature(tempC: number, unit: 'C' | 'F'): number {
+  if (unit === 'C') return Math.round(tempC);
+  return Math.round((tempC * 9) / 5 + 32);
+}
+
+export function getGreetingForHour(hour24: number): string {
+  if (hour24 >= 5 && hour24 < 12) return 'Good Morning';
+  if (hour24 >= 12 && hour24 < 17) return 'Good Afternoon';
+  if (hour24 >= 17 && hour24 < 22) return 'Good Evening';
+  return 'Late Night';
+}
